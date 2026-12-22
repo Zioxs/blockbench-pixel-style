@@ -7,12 +7,13 @@
 - **Cubes for volume, planes for lace, texture for everything else.** If a detail would be under 1 unit proud, paint it.
 - **1 px = 1 unit.** Keep one texel density across the whole model. Mixed densities are the quickest way to look wrong.
 - **Whole-unit sizes**, with 0.5 or 0.25 used for offsets and thin trim. Posts and legs are 2x2; 1x1 is for stems and wires.
+- **Number grid.** Positions, sizes, pivots and rotations end in .0, .25, .5 or .75, nothing finer. The only exception is a 0.05 (max 0.1) nudge on from/to or inflate to stop z-fighting. See "Number grid" and the model-audit command in SKILL.md.
 
 ## Techniques (in order of how often they matter)
 
 1. **Zero-thickness planes with painted cut-outs.** Over a third of all elements in the pack. Use them for leaves, petals, wings, feathers, hat brims, ribbons, strings, chains, flames, curls, halos, fringe, cobwebs. One dimension is 0, two faces mapped, and transparent pixels draw the shape.
 2. **Crossed or angled planes.** Two planes at 45 degrees for plants and flames; one tilted plane for a droop or flare.
-3. **Overlay shell.** A second cube slightly larger than the first (`inflate` 0.25 is the usual value; 0.05-0.5) for hat bands, trims, aprons, collars, clothing layers, hair over a head.
+3. **Overlay shell.** A second cube slightly larger than the first (`inflate` 0.25 is the usual value; 0.05, 0.1, 0.25 or 0.5) for hat bands, trims, aprons, collars, clothing layers, hair over a head.
 4. **Rotation for movement.** Tilt parts to break the box grid: leaning bread in a basket, splayed leaves, ears, tail, brim. Free angles are allowed in GeckoLib; the pack's own habit is mostly 22.5 and 45 degrees, so start there and deviate with a reason.
 5. **Stacked and stepped blocks** to taper or round (statue head, bell, pot) instead of many slivers.
 6. **Round parts (wheels, tyres, discs, logs seen end-on) are a flush octagon of 4 strips.** The user rejected a stepped cross with a square core as too boxy, and rejected 45-degree cubes whose ends poke through the other cubes. Build it like this (see "Flush octagon" below).
@@ -31,16 +32,16 @@ For a round part of diameter `D` and thickness `T`, around one axis:
 
 ## Avoid z-fighting
 
-Never leave two faces on the same plane. Offset by 0.01-0.25 or let one part sink into the other. Run `check_model`, then `fix_z_fighting` if needed.
+Never leave two faces on the same plane. Offset by 0.05 (or 0.1, or a whole 0.25 step) or let one part sink into the other. Run `check_model`, then `fix_z_fighting` if needed, and run the model-audit afterwards because that tool may write finer offsets.
 
-**Overlapping strips (octagons, crosses) that share the same front and back plane:** do not fix these with `inflate` or `fix_z_fighting`. Inflate also grows the strip ends, which breaks the flush outline. Instead, slide each strip along the part's axis without changing its size, so the box UV stays on whole pixels. Use steps of at least 0.05, because `check_model` still counts 0.01 as coplanar:
+**Overlapping strips (octagons, crosses) that share the same front and back plane:** do not fix these with `inflate` or `fix_z_fighting`. Inflate also grows the strip ends, which breaks the flush outline. Instead, slide each strip along the part's axis without changing its size, so the box UV stays on whole pixels. Use steps of exactly 0.05: `check_model` still counts 0.01 as coplanar, and anything finer breaks the number grid:
 
 | strip | shift along the axis |
 |---|---|
-| `a` (axis-aligned) | +0.075 |
-| `b` (axis-aligned) | +0.025 |
-| `c` (45 degrees) | -0.025 |
-| `d` (45 degrees) | -0.075 |
+| `a` (axis-aligned) | +0.1 |
+| `b` (axis-aligned) | +0.05 |
+| `c` (45 degrees) | -0.05 |
+| `d` (45 degrees) | -0.1 |
 
 **Order matters for the texture:** keep the axis-aligned strips on top and the diagonals below. If they alternate (a, c, b, d), the visible face is pieced together from strips at four different angles, and the painted rings read as a spiral. The order flips on the opposite face, so point the + side at the face players see (the top of a lying tyre, the outer side of a leaning wheel).
 
