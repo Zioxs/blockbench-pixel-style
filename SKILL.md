@@ -1,11 +1,13 @@
 ---
 name: blockbench-pixel-style
-description: Create GeckoLib models, pixel textures and animations in Blockbench through the blockbench MCP, in a chunky hand-shaded Minecraft style (low cube count, 1 px per unit, hue-shifted ramps). Use this for ANY request to make, model, texture, retexture, recolour or animate a Minecraft asset - furniture, decoration, hat, cosmetic, armor, weapon, tool, item icon, mob or NPC - or whenever Blockbench, .bbmodel, GeckoLib or geo.json comes up, including casual Indonesian requests like "buatkan model kursi", "bikin texture pedang" or "buat mob". Use it even if the user does not name a style.
+description: Build GeckoLib models and pixel textures in Blockbench through the blockbench MCP, in a chunky hand-shaded Minecraft style (low cube count, 1 px per unit, hue-shifted ramps). Use this for ANY request to make, model, reshape, rig (bones and pivots), texture, retexture or recolour a Minecraft asset - furniture, decoration, hat, cosmetic, armor, weapon, tool, item icon, mob or NPC - including casual Indonesian requests like "buatkan model kursi", "bikin texture pedang", "ganti warna", "benerin bentuknya" or "buat mob", even if the user does not name a style. Also handles the "model-audit" command (check and snap off-grid positions, sizes, rotations and pivots). Covers the model and its texture only; for motion (idle, walk, attack, open/close, keyframes, timing, .animation.json) use blockbench-animator instead; if one request asks for both a new model and its animation, start here and hand over to it once the texture is done.
 ---
 
-# Blockbench pixel style (GeckoLib)
+# Blockbench pixel style: models and textures (GeckoLib)
 
 Reply to the user in their language.
+
+This skill ends at a finished, textured, well-rigged model. It creates no keyframes: motion belongs to the `blockbench-animator` skill, which has the measuring tools for it (see "Hand over to animation").
 
 The style here was measured from a large, professionally made Java resource pack. Its character: **few cubes, bold silhouette, detail painted into the texture**. A good asset here reads clearly from five blocks away.
 
@@ -20,6 +22,22 @@ Nothing below works without a live connection, so do not plan geometry or write 
 
 Never fall back to writing `.geo.json` by hand: the user wants to see and edit the model in Blockbench.
 
+## Number grid (applies to every element you create or edit)
+
+Positions (from/to), sizes, pivot points and rotations use whole numbers or **.25, .5, .75** only. Never write values like 4.137, 2.3 or 33.33: the user wants a model that is clean to read and edit in Blockbench, and fine decimals are usually rounding leftovers that also push box UVs off the pixel grid. The one exception is z-fighting: from/to and `inflate` may be nudged by **0.05** (at most 0.1, e.g. 4.05, 3.95, 8.1) to separate coplanar faces. Pivots and rotations never get a nudge. Rotations like 22.5 and 45 are fine. `fix_z_fighting` and some shape tools can emit finer offsets, so audit after them (below).
+
+## Command: model-audit
+
+When the user says "model-audit" (or asks to audit / check the numbers of the model), run the audit on the open project:
+
+1. Pass the text of [scripts/model_audit.js](scripts/model_audit.js) as `code` to `execute_script` with `params` `{}`. It checks every cube (from, to, pivot, rotation, inflate), bone (pivot, rotation) and mesh (pivot, rotation, vertices) against the number grid.
+2. Report to the user in a short table: element, field, axis, current value, suggested value. List `nudges` separately as "0.05 z-fighting offsets, please confirm they are intentional". If `clean` is true, say so and stop.
+3. Ask before changing anything. On yes, run it again with `{"fix": true}` (one undo step: snaps to the nearest 0.25 and never collapses a cube to zero size).
+4. Then `check_model`. Snapping can make faces coplanar; resolve those with 0.05 nudges (or let one part sink into the other), never with finer values, and audit again until clean. If the model was already textured and a size changed, run `pack_uv` / check the UVs and repaint the affected faces.
+5. `screenshot_views` so the user sees the model still looks right.
+
+Also run the audit (report only) yourself at Gate 1 and before export, and fix what it finds.
+
 ## Where this skill overrides the MCP server's own advice
 
 The server (its tool descriptions, `get_guide`, `audit_complexity`) is tuned for dense, smooth, high-poly models. That is a different art style. Follow this table when they disagree:
@@ -32,20 +50,28 @@ The server (its tool descriptions, `get_guide`, `audit_complexity`) is tuned for
 | `paint_face` anime faces, VFX smooth gradients | Hand-place pixels with `paint_faces` |
 | Layer 3-4 micro-voxels (studs, rivets, buckles) | Paint them as 1-2 px marks |
 
-Its mechanical tools are still the right ones: `pack_uv`, `check_model`, `fix_z_fighting`, `check_sides`, `check_rig`, `analyze_animation`, `screenshot_views`, `request_review`.
+Its mechanical tools are still the right ones: `pack_uv`, `check_model`, `fix_z_fighting`, `check_sides`, `check_rig`, `screenshot_views`, `request_review`.
 
 ## Workflow
 
-1. **Brief.** Name the asset type, in-game size and what moves. Ask only for what you cannot sensibly default. If you search references with `find_references`, search the generic subject only (it goes to public search engines).
+1. **Brief.** Name the asset type, in-game size and which parts will have to move (that decides the bones). Ask only for what you cannot sensibly default. If you search references with `find_references`, search the generic subject only (it goes to public search engines).
 2. **Palette first.** Pick 3-5 materials with one base colour each (read [texturing](references/texturing.md)).
 3. **Blockout.** `new_project` format `geckolib_model`, texture 64x64 (128x128 if large). Build bones and cubes following [modeling](references/modeling.md) and [asset-types](references/asset-types.md). Name every cube after its material (`seat_wood`, `cushion_cloth`), because the bake script picks colours by name. Build round parts (wheels, tyres, discs) as the flush 4-strip octagon in modeling.md, including its z-fighting order.
-4. **Gate 1 - shape.** Run `check_model`, then `screenshot_views` (front_right, front, left, back), show the images in chat and ask there. Wait for approval. Silhouette changes are cheap now and expensive after painting.
+4. **Gate 1 - shape.** Run the model-audit script and fix off-grid numbers, then `check_model`, then `screenshot_views` (front_right, front, left, back), show the images in chat and ask there. Wait for approval. Silhouette changes are cheap now and expensive after painting.
 5. **Texture.** `pack_uv` first, then `create_texture` at **exactly the `texture_size` that `pack_uv` returned** (it may grow the sheet, e.g. 64x64 to 64x128), then `apply_texture` and paint every visible face as a pixel grid (see "Painting" below), including cut-out shapes on planes. Look at the result with `get_texture {texture:"<name>"}` and `screenshot_views` and fix what reads as noise. Then clean the sheet (see "Clean the sheet" below).
 6. **Gate 2 - texture.** Screenshots in chat again. Wait for approval.
-7. **Animate** (see asset-types), verify with `analyze_animation`.
-8. **Save and export** into the folder the user names (ask if unknown): `.bbmodel`, `.geo.json`, `.animation.json`, texture `.png`.
+7. **Save and export** into the folder the user names (ask if unknown): `.bbmodel`, `.geo.json`, texture `.png`.
+8. **Hand over to animation** if the user asked for motion too.
 
 Use `request_review` (Blockbench's MCP Copilot panel) instead of chat only if the user says they review there; `pending` means no answer yet, so poll with `wait_review`.
+
+## Hand over to animation
+
+When the request includes motion, finish the model first: every pivot move or renamed bone afterwards breaks keyframes. Before handing over, check that each moving part is its own bone with the pivot on the real joint, hinge or axle, and that legs hang from the bone that carries the hips rather than from the torso. Then invoke the `blockbench-animator` skill in the same project and give it the bone names, what each should do, and the user's wishes about the motion. If that skill is not available, say so rather than improvising keyframes here.
+
+If the user asks for motion only, go straight to `blockbench-animator`.
+
+When you change a model that **already has animations** (`list_animations`), keep bone names, parents and pivots as they are unless the user agrees; reshaping cubes and repainting is safe. If a pivot or bone must change, say which animations it affects and have them rechecked with `blockbench-animator`.
 
 ## Painting: author faces by hand
 
@@ -93,9 +119,10 @@ If `execute_script` is disabled in Blockbench settings, paint the same rules man
 
 ## Exporting
 
+- Run the model-audit script first; export only a clean model.
 - `save_project` for the `.bbmodel`, `export_project` for the geometry.
-- Animations: `execute_script` with `Animator.buildFile(undefined, false)`, stringify, write with `Blockbench.writeFile(path, {content, savetype:'text'})`.
+- Animations are exported by `blockbench-animator`, not here.
 - Texture: run `clear_unused.js` first if any UV changed since the last clean, then `Blockbench.writeFile(path, {content: Texture.all[0].getDataURL(), savetype:'image'})`.
 - `require` is not available inside `execute_script`.
 
-In a mod project, check the GeckoLib version before choosing folders. GeckoLib 5: `assets/<modid>/geckolib/models/<type>/`, `assets/<modid>/geckolib/animations/<type>/`. GeckoLib 4: `assets/<modid>/geo/`, `assets/<modid>/animations/`. Textures: `assets/<modid>/textures/<type>/`. `<type>` is `entity`, `block`, `item` or `armor`.
+In a mod project, check the GeckoLib version before choosing folders. GeckoLib 5: `assets/<modid>/geckolib/models/<type>/`. GeckoLib 4: `assets/<modid>/geo/`. Textures: `assets/<modid>/textures/<type>/`. `<type>` is `entity`, `block`, `item` or `armor`.
